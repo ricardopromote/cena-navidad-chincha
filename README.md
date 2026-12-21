@@ -1,0 +1,26 @@
+# Cena de Navidad — Chincha
+
+Lista compartida de compras para la cena de Navidad en Chincha.
+
+**Página en vivo:** https://cena-navidad-chincha.vercel.app
+
+## Cómo funciona
+
+- Página mobile first (tema verde oscuro) servida desde `public/index.html`.
+- Backend serverless en `api/state.js` (función de Vercel).
+- Los datos se guardan como JSON append-only en **Vercel Blob**: cada acción
+  (acceso, agregar, comprar, desmarcar, editar, quitar) es un registro, así
+  varias personas pueden marcar a la vez sin pisarse.
+- La página pregunta el nombre una sola vez y lo guarda en el celular
+  (localStorage); cada ítem comprado muestra quién lo compró y hay una
+  sección de actividad reciente con nombre, hora (America/Lima) e IP.
+- Cualquiera con el enlace puede ver y marcar; el nombre es declarativo,
+  no hay cuentas ni contraseña.
+
+## Despliegue
+
+El proyecto de Vercel `cena-navidad-chincha` está enlazado a este repo:
+cada push a `main` despliega automáticamente a producción.
+
+La variable de entorno `BLOB_READ_WRITE_TOKEN` vive en Vercel (conectada al
+Blob store del proyecto); no va en el código ni en este repo.
