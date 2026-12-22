@@ -14,6 +14,12 @@ Lista compartida de compras para la cena de Navidad en Chincha.
 - La página pregunta el nombre una sola vez y lo guarda en el celular
   (localStorage); cada ítem comprado muestra quién lo compró y hay una
   sección de actividad reciente con nombre, hora (America/Lima) e IP.
+- Cada ítem tiene cantidad propia (campo separado, texto libre como
+  «3 kg» o «1 tarro») que se muestra destacada junto al nombre; editar
+  abre el formulario prellenado con los datos actuales.
+- La cabecera muestra el número de personas de la cena, editable por
+  cualquiera con el enlace y registrado en la actividad; sirve de base
+  para ajustar cantidades, sin recalcularlas automáticamente.
 - Cualquiera con el enlace puede ver y marcar; el nombre es declarativo,
   no hay cuentas ni contraseña.
 
