@@ -12,7 +12,7 @@ h1{margin:0;font-size:26px}.sub{opacity:.85;margin-top:4px}
 .people b{color:#facc15}
 main{max-width:640px;margin:0 auto;padding:14px}
 .card{background:#123c2a;border:1px solid #ffffff22;border-radius:14px;padding:14px;margin-bottom:14px}
-label{font-size:13px;opacity:.85}input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid #ffffff33;background:#0b2e1f;color:#fff;font-size:16px;margin-top:6px}
+label{font-size:13px;opacity:.85}input[type=text],textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #ffffff33;background:#0b2e1f;color:#fff;font-size:16px;margin-top:6px;font-family:inherit;line-height:1.35}textarea{resize:none;overflow:hidden;display:block}
 .row{display:flex;gap:8px}.row input{flex:1;min-width:0}
 .row .qtyIn{flex:0 0 118px}
 button{border:0;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:600;background:#facc15;color:#14532d;cursor:pointer}
@@ -27,7 +27,7 @@ button.wide{width:100%;margin-top:10px}
 .by{font-size:13px;color:#86efac;margin-top:2px}
 .acts{display:flex;flex-direction:column}
 .editForm{flex:1}
-.editForm .row{margin-bottom:8px}
+.stack{display:flex;flex-direction:column;gap:8px}.stack .qtyIn{width:100%}.btns{display:flex;gap:8px;margin-top:10px}.btns button{flex:1;padding:14px 16px;font-size:16px}
 summary{cursor:pointer;font-weight:600}
 .log{font-size:13px;opacity:.9;padding:5px 0;border-bottom:1px solid #ffffff14}
 .err{color:#fca5a5}
@@ -40,8 +40,8 @@ summary{cursor:pointer;font-weight:600}
 <div class="row"><input type="text" id="name" placeholder="Ej.: Ricardo" maxlength="40"><button id="saveName">Guardar</button></div>
 <div class="sub">Al marcar un ítem queda registrado con tu nombre, para que nadie compre lo mismo dos veces.</div></div>
 <div class="card"><label>Agregar ítem</label>
-<div class="row"><input type="text" id="newItem" placeholder="Ítem, ej.: Papa amarilla" maxlength="120">
-<input type="text" id="newQty" class="qtyIn" placeholder="Cant. ej.: 3 kg" maxlength="30"></div>
+<div class="stack"><textarea id="newItem" rows="2" placeholder="Ítem, ej.: Papa amarilla" maxlength="120"></textarea>
+<input type="text" id="newQty" class="qtyIn" placeholder="Cantidad, ej.: 3 kg" maxlength="30"></div>
 <button id="add" class="wide">Agregar</button></div>
 <div class="card" id="list">Cargando lista…</div>
 <div class="card"><details><summary>Actividad reciente</summary><div id="logs"></div></details></div>
@@ -57,13 +57,14 @@ async function api(action,extra={}){
     body:JSON.stringify({action,name,...extra})});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j;
 }
+function grow(el){if(!el)return;el.style.height='auto';el.style.height=Math.max(el.scrollHeight,58)+'px';}
 function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML;}
 function itemHtml(i){
   if(i.id===editingId){
     return '<div class="item"><div class="editForm"><label>Editar ítem</label>'+
-    '<div class="row"><input type="text" id="editText" value="'+esc(i.text)+'" maxlength="120" placeholder="Ítem">'+
-    '<input type="text" id="editQty" class="qtyIn" value="'+esc(i.qty)+'" maxlength="30" placeholder="Cant. ej.: 3 kg"></div>'+
-    '<div class="row"><button id="editSave">Guardar</button><button class="ghost" id="editCancel">Cancelar</button></div></div></div>';
+    '<div class="stack"><textarea id="editText" rows="2" maxlength="120" placeholder="Ítem">'+esc(i.text)+'</textarea>'+
+    '<input type="text" id="editQty" class="qtyIn" value="'+esc(i.qty)+'" maxlength="30" placeholder="Cantidad, ej.: 3 kg"></div>'+
+    '<div class="btns"><button id="editSave">Guardar</button><button class="ghost" id="editCancel">Cancelar</button></div></div></div>';
   }
   return '<div class="item'+(i.done?' done':'')+'"><input type="checkbox" data-id="'+i.id+'" '+(i.done?'checked':'')+'>'+
     '<div class="t">'+(i.qty?'<span class="qty">'+esc(i.qty)+'</span>':'')+esc(i.text)+
@@ -83,7 +84,7 @@ function render(d){
   $('logs').innerHTML=d.logs.map(l=>'<div class="log">'+esc(l.ts)+' — <b>'+esc(l.name)+'</b> '+esc(l.action)+(l.detail?': '+esc(l.detail):'')+'</div>').join('');
   document.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>act('toggle',{id:c.dataset.id}));
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{editingId=b.dataset.edit;render(state);
-    const t=$('editText'); if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length);}});
+    const t=$('editText'); if(t){grow(t);t.oninput=()=>grow(t);t.focus();t.setSelectionRange(t.value.length,t.value.length);}});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('¿Quitar este ítem?'))act('delete',{id:b.dataset.del});});
   const save=$('editSave'), cancel=$('editCancel');
   if(save) save.onclick=()=>{ const text=$('editText').value.trim(), qty=$('editQty').value.trim();
@@ -94,9 +95,10 @@ function render(d){
 async function act(a,extra){ try{ render(await api(a,extra)); $('err').textContent=''; }
   catch(e){ $('err').textContent='Error: '+e.message; } }
 $('saveName').onclick=()=>{ name=$('name').value.trim(); if(name){localStorage.setItem('cenaName',name); act('access');} };
+$('newItem').oninput=e=>grow(e.target);
 $('add').onclick=()=>{ const t=$('newItem').value.trim(), q=$('newQty').value.trim();
   if(!name){alert('Primero escribe tu nombre.');return;}
-  if(t){$('newItem').value='';$('newQty').value=''; act('add',{text:t,qty:q});} };
+  if(t){$('newItem').value='';grow($('newItem'));$('newQty').value=''; act('add',{text:t,qty:q});} };
 $('peopleBtn').onclick=()=>{ if(!name){alert('Primero escribe tu nombre.');return;}
   const cur=state&&state.people?state.people:'';
   const v=prompt('¿Para cuántas personas es la cena?',cur);
