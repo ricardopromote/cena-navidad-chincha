@@ -25,8 +25,11 @@ Lista compartida de compras para la cena de Navidad en Chincha.
 
 ## Despliegue
 
-El proyecto de Vercel `cena-navidad-chincha` está enlazado a este repo:
-cada push a `main` despliega automáticamente a producción.
+El proyecto de Vercel `cena-navidad-chincha` aún no está enlazado a este
+repo: falta el paso manual en Vercel (proyecto → Settings → Git →
+Connect Git Repository → `ricardopromote/cena-navidad-chincha`). Hasta
+entonces, cada despliegue a producción se hace a mano desde el código de
+este repo.
 
 La variable de entorno `BLOB_READ_WRITE_TOKEN` vive en Vercel (conectada al
 Blob store del proyecto); no va en el código ni en este repo.
