@@ -67,7 +67,7 @@ function fold(events){
       if(it){ const p = ev.qty!==undefined ? {qty:clean(ev.qty,30),text:clean(ev.text,120)} : parseQty(ev.text);
         it.qty=p.qty; it.text=p.text; } }
     else if(ev.type==='delete'){ const i=items.findIndex(x=>x.id===ev.itemId); if(i>=0) items.splice(i,1); }
-    else if(ev.type==='people'){ const n=parseInt(ev.people,10); if(n>=1&&n<=500) people=n; }
+    else if(ev.type==='people'){ const n=parseInt(ev.people,10); if(n===0) people=null; else if(n>=1&&n<=500) people=n; }
   }
   return {items, people, logs:logs.slice(-100).reverse()};
 }
@@ -95,9 +95,9 @@ const handler = async (req,res)=>{
     else if(action==='delete'){ const it=state.items.find(x=>x.id===body.id);
       if(it) ev={...base,type:'delete',itemId:it.id,logAction:'quitó',detail:label(it)}; }
     else if(action==='people'){ const n=parseInt(body.people,10);
-      if(n>=1&&n<=500&&n!==state.people)
+      if(n>=0&&n<=500&&n!==(state.people||0))
         ev={...base,type:'people',people:n,logAction:'cambió el número de personas',
-            detail:(state.people?state.people+' → ':'')+n+' personas'}; }
+            detail:(state.people?state.people+' → ':'')+(n?n+' personas':'sin definir')}; }
     if(ev){ await putEvent(ev); events.push(ev); }
     res.status(200).json(fold(events));
   }catch(e){ res.status(500).json({error:String(e.message||e)}); }
