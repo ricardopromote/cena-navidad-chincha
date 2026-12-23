@@ -29,6 +29,9 @@ function parseQty(raw){
   return {qty: unit ? num+' '+unit : num, text: cap(rest)};
 }
 function label(it){ return (it.qty ? it.qty+' ' : '') + it.text; }
+function cleanDate(v){ const d=clean(v,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
+  const t=new Date(d+'T12:00:00Z'); return (!isNaN(t)&&t.toISOString().slice(0,10)===d)?d:''; }
+function extraFields(src){ return {place:clean(src.place,60), date:cleanDate(src.date), obs:clean(src.obs,200)}; }
 
 async function listEvents(){
   let blobs=[], cursor;
@@ -53,23 +56,34 @@ async function putEvent(ev){
   if(!r.ok) throw new Error('blob put '+r.status);
 }
 function fold(events){
-  const items=SEED.map((t,i)=>({id:'seed-'+i,...parseQty(t),done:false,doneBy:'',doneAt:'',addedBy:'Ricardo',addedAt:''}));
+  const items=SEED.map((t,i)=>({id:'seed-'+i,...parseQty(t),place:'',date:'',obs:'',done:false,doneBy:'',doneAt:'',addedBy:'Ricardo',addedAt:''}));
   const logs=[];
   let people=null;
   for(const ev of events){
     logs.push({ts:ev.ts,name:ev.name,action:ev.logAction,detail:ev.detail||'',ip:ev.ip||''});
     if(ev.type==='add'){
       const p = ev.qty!==undefined ? {qty:clean(ev.qty,30),text:clean(ev.text,120)} : parseQty(ev.text);
-      items.push({id:ev.itemId,...p,done:false,doneBy:'',doneAt:'',addedBy:ev.name,addedAt:ev.ts});
+      items.push({id:ev.itemId,...p,...extraFields(ev),done:false,doneBy:'',doneAt:'',addedBy:ev.name,addedAt:ev.ts});
     }
     else if(ev.type==='toggle'){ const it=items.find(x=>x.id===ev.itemId); if(it){it.done=ev.done;it.doneBy=ev.done?ev.name:'';it.doneAt=ev.done?ev.ts:'';} }
     else if(ev.type==='edit'){ const it=items.find(x=>x.id===ev.itemId);
       if(it){ const p = ev.qty!==undefined ? {qty:clean(ev.qty,30),text:clean(ev.text,120)} : parseQty(ev.text);
-        it.qty=p.qty; it.text=p.text; } }
+        it.qty=p.qty; it.text=p.text;
+        if(ev.place!==undefined) it.place=clean(ev.place,60);
+        if(ev.date!==undefined) it.date=cleanDate(ev.date);
+        if(ev.obs!==undefined) it.obs=clean(ev.obs,200); } }
     else if(ev.type==='delete'){ const i=items.findIndex(x=>x.id===ev.itemId); if(i>=0) items.splice(i,1); }
     else if(ev.type==='people'){ const n=parseInt(ev.people,10); if(n===0) people=null; else if(n>=1&&n<=500) people=n; }
   }
-  return {items, people, logs:logs.slice(-100).reverse()};
+  // Pendientes primero (orden original); comprados después, el más reciente
+  // primero y el más antiguo al final. Sin doneAt: estable, al final de los comprados.
+  const ordered=items.map((it,i)=>({it,i})).sort((a,b)=>{
+    if(a.it.done!==b.it.done) return a.it.done?1:-1;
+    if(a.it.done){ const da=a.it.doneAt||'', db=b.it.doneAt||'';
+      if(da!==db) return da<db?1:-1; }
+    return a.i-b.i;
+  }).map(x=>x.it);
+  return {items:ordered, people, logs:logs.slice(-100).reverse()};
 }
 
 const handler = async (req,res)=>{
@@ -85,13 +99,15 @@ const handler = async (req,res)=>{
     let ev=null;
     const base={seq:Date.now(),ts:now(),name,ip};
     if(action==='access') ev={...base,type:'access',logAction:'accedió',detail:''};
-    else if(action==='add'){ const text=clean(body.text,120); const qty=clean(body.qty,30);
-      if(text) ev={...base,type:'add',itemId:'i-'+rid(),text,qty,logAction:'agregó',detail:label({qty,text})}; }
+    else if(action==='add'){ const text=clean(body.text,120); const qty=clean(body.qty,30); const ex=extraFields(body);
+      if(text) ev={...base,type:'add',itemId:'i-'+rid(),text,qty,...ex,logAction:'agregó',
+        detail:label({qty,text})+(ex.place?' ('+ex.place+')':'')}; }
     else if(action==='toggle'){ const it=state.items.find(x=>x.id===body.id);
       if(it) ev={...base,type:'toggle',itemId:it.id,done:!it.done,logAction:!it.done?'compró':'desmarcó',detail:label(it)}; }
     else if(action==='edit'){ const it=state.items.find(x=>x.id===body.id);
-      const text=clean(body.text,120); const qty=clean(body.qty,30);
-      if(it&&text) ev={...base,type:'edit',itemId:it.id,text,qty,logAction:'editó',detail:label(it)+' → '+label({qty,text})}; }
+      const text=clean(body.text,120); const qty=clean(body.qty,30); const ex=extraFields(body);
+      if(it&&text) ev={...base,type:'edit',itemId:it.id,text,qty,...ex,logAction:'editó',
+        detail:label(it)+' → '+label({qty,text})+(ex.place?' ('+ex.place+')':'')}; }
     else if(action==='delete'){ const it=state.items.find(x=>x.id===body.id);
       if(it) ev={...base,type:'delete',itemId:it.id,logAction:'quitó',detail:label(it)}; }
     else if(action==='people'){ const n=parseInt(body.people,10);
